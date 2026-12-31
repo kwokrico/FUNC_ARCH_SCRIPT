@@ -18,7 +18,7 @@ Voidcreate is a separate project and is not in this repo.
 ## Install
 
 ```powershell
-python -m pip install -e .
+uv sync --extra dev
 ```
 
 Copy `.env.example` to `.env` and set `RHINO_SCRIPTS_PATH` and `PYREVIT_EXTENSIONS_PATH` for this PC.
@@ -35,5 +35,5 @@ Grasshopper files are pasted into a Python Script component. They are not copied
 ## Verify
 
 ```powershell
-python scripts/verify.py
+uv run python scripts/verify.py
 ```
