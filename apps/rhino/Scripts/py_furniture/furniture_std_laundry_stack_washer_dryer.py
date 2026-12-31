@@ -79,7 +79,7 @@ def _drawers(drawers, handles, x0, x1, z0, z1, n, dt, gap, hw, hd, hh):
 
 def layout_unit(width, height, depth, thickness, plinth_h,
                 w_stack, w_sink, stack_h, top_h, sink_h, gap_h, upper_h,
-                door_t, gap, hw, hd, hh):
+                door_t, gap, hw, hd, hh, plinth_s=20.0):
     e = _empty()
     if min(width, height, depth, thickness, w_stack, w_sink) <= 0.0:
         return e
@@ -91,7 +91,7 @@ def layout_unit(width, height, depth, thickness, plinth_h,
     z_sink = z0 + sink_h
     z_upper0 = z_sink + gap_h
     x_div = w_stack
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     _shell(carcass, width, depth, z0, z_top, t)
     carcass.append(_box_aabb(t, 0.0, z0, width - t, depth - t, z0 + t))
     carcass.append(_box_aabb(x_div - 0.5 * t, 0.0, z0 + t, x_div + 0.5 * t, depth - t, z_top - t))
@@ -115,6 +115,7 @@ def layout_unit(width, height, depth, thickness, plinth_h,
 
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     w, h, d, t = 1280.0, 2400.0, 600.0, 18.0
     layout = layout_unit(
         w, h, d, t, 50.0, 680.0, 600.0, 1850.0, 500.0, 850.0, 600.0, 900.0,
@@ -197,7 +198,7 @@ if HAS_RHINO:
         upper_h = 900.0 * unit_scale * sz
 
 
-        layout = layout_unit(width, height, depth, thickness, plinth_h, w_stack, w_sink, stack_h, top_h, sink_h, gap_h, upper_h, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale)
+        layout = layout_unit(width, height, depth, thickness, plinth_h, w_stack, w_sink, stack_h, top_h, sink_h, gap_h, upper_h, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale, 20.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

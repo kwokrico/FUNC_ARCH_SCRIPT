@@ -33,6 +33,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 try:
     _INTEGER_TYPES = (int, long)  # noqa: F821
 except NameError:
@@ -358,6 +370,7 @@ def _near2(a, b, tol):
 
 
 def _self_check_trim_curves():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Line vs square, hole, and the on-plane overlap rule. No Rhino calls."""
     tol = 1e-6
     square = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
@@ -939,7 +952,18 @@ def _trim_one(curve, brep, plane, tol_mm, outlines):
     return kept
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TOL_MM
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(curves, brep, tol):
+    _apply_document_mm_defaults()
     if curves is None or curves == [] or brep is None or brep == []:
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None

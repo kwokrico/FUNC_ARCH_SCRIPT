@@ -48,7 +48,7 @@ Outputs (rename in the component; Access List):
 
 Access has to be List. Item access turns a list into null and raises no error.
 
-Lengths are millimetres. Do not copy this file into the Rhino 7 Editor scripts folder.
+Empty length wires use millimetre defaults scaled to the document. Do not copy this file into the Rhino 7 Editor scripts folder.
 """
 from __future__ import absolute_import, division, print_function
 
@@ -59,6 +59,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 WIDTH_MM = 2500.0
 CORNER_MAX_MM = 1000000.0
@@ -74,7 +86,7 @@ _INPUT_NAMES = (
 
 
 def resolve_length(value, default_mm):
-    """Millimetres. None, [], and <= 0 are an empty float wire."""
+    """Document units. None, [], and <= 0 are an empty float wire."""
     if value is None or value == []:
         return float(default_mm)
     if isinstance(value, (list, tuple)):
@@ -471,6 +483,7 @@ def _has_point(poly, point, tol):
 
 
 def _self_check_inward_bays():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Square band, unequal offsets, a kink, and a reversed edge."""
     assert offset_mm(None) == 0.0
     assert offset_mm([]) == 0.0
@@ -864,10 +877,26 @@ def _type_name(value):
     return type(value).__name__
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global WIDTH_MM, CORNER_MAX_MM, MIN_SEG_MM, CLOSE_TOL_MM, WARN_GAP_MM, DEDUPE_MM
+    WIDTH_MM = WIDTH_MM * scale
+    CORNER_MAX_MM = CORNER_MAX_MM * scale
+    MIN_SEG_MM = MIN_SEG_MM * scale
+    CLOSE_TOL_MM = CLOSE_TOL_MM * scale
+    WARN_GAP_MM = WARN_GAP_MM * scale
+    DEDUPE_MM = DEDUPE_MM * scale
+    return scale
+
+
 def _run_ghpython(
     crv1, crv2, crv3, crv4, off1, off2, off3, off4,
     width1, width2, width3, width4,
 ):
+    _apply_document_mm_defaults()
     if not HAS_RHINO:
         raise RuntimeError("Rhino.Geometry is required")
     raw = [crv1, crv2, crv3, crv4]

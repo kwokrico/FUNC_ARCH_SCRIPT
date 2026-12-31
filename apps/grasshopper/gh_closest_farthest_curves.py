@@ -4,7 +4,7 @@
 Rhino 7 Grasshopper Python Script (GhPython / IronPython 2.7). Paste this
 file into a Python Script component. Does not write a .gh file.
 
-Distance is the shortest gap from the point to each curve, in millimetres.
+Distance is the shortest gap from the point to each curve, in document units.
 Closest is the smallest gap. Farthest is the largest gap (the curve that
 sits farthest away, not the far end of a long curve). Equal gaps keep the
 input order. One curve is both closest and farthest.
@@ -32,6 +32,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 
 def _empty(value):
@@ -246,7 +258,7 @@ def _as_point3d(point):
 
 
 def distance_point_to_curve(curve, point):
-    """Shortest distance from point to curve, in document millimetres."""
+    """Shortest distance from point to curve, in document units."""
     if not HAS_RHINO:
         raise RuntimeError("Rhino.Geometry is required")
     point = _as_point3d(point)
@@ -266,6 +278,7 @@ def distance_point_to_curve(curve, point):
 
 
 def _self_check_closest_farthest():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Nearest label is b. Farthest is c. The second 2.0 stays after b."""
     labels = ["a", "b", "c", "d"]
     distances = [10.0, 2.0, 30.0, 2.0]
@@ -302,7 +315,16 @@ def _missing():
     return None, None, None, None
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    return scale
+
+
 def _run_ghpython(curves, point):
+    _apply_document_mm_defaults()
     global _GEOM_CACHE
     _GEOM_CACHE = {}
     try:

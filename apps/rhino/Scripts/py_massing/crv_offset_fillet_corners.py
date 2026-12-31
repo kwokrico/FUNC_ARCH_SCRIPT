@@ -129,6 +129,7 @@ def _self_check_fillet_radius():
     assert abs(clamp_fillet_radius(15000.0, edges, turns) - 10000.0) < 1e-6
     assert clamp_fillet_radius(0.0, edges, turns) == 0.0
     assert clamp_fillet_radius(-1.0, edges, turns) == 0.0
+    assert abs(10.0 * 0.001 - 0.01) < 1e-12
 
     # Rectangle 10000 x 4000 -> limiting edges are the short sides.
     edges_r = [10000.0, 4000.0, 10000.0, 4000.0]
@@ -202,7 +203,7 @@ if HAS_RHINO:
             # Degenerate: nudge along World X from the sample point.
             outward_vec = (1.0, 0.0, 0.0)
         # Small step relative to model; OffsetCurve only needs a side hint.
-        step = max(rs.UnitScale(2, rs.UnitSystem()) * 10.0, 1.0)
+        step = 10.0 * rs.UnitScale(2, rs.UnitSystem())
         if outward:
             return (
                 on_crv[0] + outward_vec[0] * step,

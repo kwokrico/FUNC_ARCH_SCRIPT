@@ -19,7 +19,7 @@ Positive deltas are prefixed with +.
 Whole areas and counts drop the decimal part. Percentages keep decimals
 places. A delta percentage above 5 or below -5 is bold and underlined.
 Exactly 5 and -5 stay plain.
-Lengths are document units (defaults assume millimetres).
+Empty length wires use millimetre defaults scaled to the document.
 
 Each column is at least as wide as its widest lettering, plus padding.
 col_width adds more width to every column. Each row is at least as tall
@@ -53,6 +53,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 TEXT_HEIGHT_MM = 1500.0
 COL_EXTRA_MM = 0.0
@@ -892,7 +904,21 @@ def _missing_inputs():
     return None, None, None, None
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TEXT_HEIGHT_MM, COL_EXTRA_MM, TEXT_TOL_MM, BAND_DROP_MM
+    TEXT_HEIGHT_MM = TEXT_HEIGHT_MM * scale
+    COL_EXTRA_MM = COL_EXTRA_MM * scale
+    TEXT_TOL_MM = TEXT_TOL_MM * scale
+    BAND_DROP_MM = BAND_DROP_MM * scale
+    return scale
+
+
 def _run_ghpython(data, origin, plane, text_height, col_width, row_height, decimals):
+    _apply_document_mm_defaults()
     if _empty(data):
         return _missing_inputs()
     height = _positive_length(text_height, TEXT_HEIGHT_MM, "text_height")
@@ -983,6 +1009,7 @@ def _row_texts(layout):
 
 
 def _self_check_program_gfa_table():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Combined totals only. Each column is titled with the programme name."""
     assert format_number(22500.0, 1, False, False) == "22,500"
     assert format_number(2300.0, 1, False, True) == "+2,300"

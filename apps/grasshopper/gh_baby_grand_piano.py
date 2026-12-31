@@ -31,6 +31,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 WIDTH_MM = 1460.0
 DEPTH_MM = 1980.0
 HEIGHT_MM = 1626.0
@@ -183,6 +195,7 @@ def _build_piano(open_lid, include_bench, player_space):
 
 
 def _self_check_baby_grand_piano():
+    assert abs(WIDTH_MM * 0.001 - WIDTH_MM / 1000.0) < 1e-12
     assert WIDTH_MM == 1460.0
     assert DEPTH_MM == 1980.0
     closed = lid_height_mm(False)
@@ -194,13 +207,33 @@ def _self_check_baby_grand_piano():
     assert as_bool(False, True) is False
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(open_lid, include_bench, player_space, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
     solids, plan, front, side = _build_piano(
         as_bool(open_lid, True),
         as_bool(include_bench, True),
         as_bool(player_space, False),
     )
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)

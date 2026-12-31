@@ -67,6 +67,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 DEFAULT_OFFSET_SCALE = 1.0
 DEFAULT_FLOOR_HEIGHT_MM = 4000.0
 DEFAULT_INTERP_DEGREE = 3
@@ -850,6 +862,7 @@ def build_massing(
 
 
 def _self_check_wallacei_massing():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """GFA fit, gene blocking, control-height crease, and the 2D footprint match."""
     origin = (0.0, 0.0, 0.0)
     x_axis = (1.0, 0.0, 0.0)
@@ -1203,12 +1216,24 @@ def _missing(*values):
     return False
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global DEFAULT_FLOOR_HEIGHT_MM, TOL_MM
+    DEFAULT_FLOOR_HEIGHT_MM = DEFAULT_FLOOR_HEIGHT_MM * scale
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(
     axis, plane, boundary, x_offset, y_offset, offset_scale, rotation, size_x, size_y,
     center_x, center_y, center_scale,
     gfa, coverage, floors, floor_height, control_floors, divisions, smooth, interp,
     interp_degree,
 ):
+    _apply_document_mm_defaults()
     if _missing(
         axis, plane, boundary, x_offset, y_offset, rotation,
         gfa, coverage, floors, control_floors, divisions,

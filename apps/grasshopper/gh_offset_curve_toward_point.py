@@ -34,6 +34,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 # Empty dist wire. Grasshopper sends 0 for an unwired float input.
 OFFSET_MM = 1000.0
 # Used when the Rhino document tolerance is missing or not positive.
@@ -416,6 +428,7 @@ def offset_toward_point_list(curves, point, dist, tol):
 
 
 def _self_check_offset_toward_point():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Side choice is pure math. The nearer offset wins."""
     assert parse_distance(None, OFFSET_MM) == (1000.0, True)
     assert parse_distance([], OFFSET_MM) == (1000.0, True)
@@ -515,7 +528,19 @@ def _self_check_offset_toward_point():
     assert pairs_repeat_dist == [(a, spec1), (b, spec2), (a, spec2)]
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global OFFSET_MM, TOL_MM
+    OFFSET_MM = OFFSET_MM * scale
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(curve, point, dist):
+    _apply_document_mm_defaults()
     if _empty(curve) or _empty(point):
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None

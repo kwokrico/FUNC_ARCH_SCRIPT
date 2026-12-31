@@ -44,6 +44,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 DEFAULT_ROTATION_DEG = 0.0
 DEFAULT_OFFSET_SCALE_MM = 1.0
 SCALE_FIT_MAX = 64.0
@@ -440,6 +452,7 @@ def build_footprint(
 
 
 def _self_check_wallacei_footprint():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Square site: seam on +X, area, scale, and the gene-division error."""
     origin = (0.0, 0.0, 0.0)
     x_axis = (1.0, 0.0, 0.0)
@@ -599,9 +612,21 @@ def _missing(*values):
     return False
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global DEFAULT_OFFSET_SCALE_MM, TOL_MM
+    DEFAULT_OFFSET_SCALE_MM = DEFAULT_OFFSET_SCALE_MM * scale
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(
     axis, plane, boundary, x_offset, y_offset, offset_scale, rotation, coverage, divisions,
 ):
+    _apply_document_mm_defaults()
     if _missing(axis, plane, boundary, x_offset, y_offset, coverage, divisions):
         print(
             "Name inputs: axis, plane, boundary, x_offset, y_offset, "

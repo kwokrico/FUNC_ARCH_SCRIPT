@@ -84,13 +84,15 @@ def _flight_mesh(x0, y0, z0, run, rise, width, going_positive, truss):
     return {"verts": verts, "faces": faces}
 
 
-def _add_unit(layout, rise, run, width, landing, truss, y0, two_flight, glazed, glass, rail):
+def _add_unit(
+        layout, rise, run, width, landing, truss, y0, two_flight, glazed, glass, rail,
+        gap=GAP_MM):
     y1 = y0 + width
     layout["boxes"].append(_box(0.0, y0, -truss, landing, y1, 0.0))
     layout["meshes"].append(_flight_mesh(landing, y0, 0.0, run, rise, width, True, truss))
     x_top = landing + run
     if two_flight:
-        y_mid = y1 + GAP_MM
+        y_mid = y1 + gap
         layout["boxes"].append(_box(x_top, y0, rise - truss, x_top + landing, y_mid + width, rise))
         layout["meshes"].append(_flight_mesh(x_top, y_mid, rise, run, rise, width, False, truss))
         layout["boxes"].append(_box(0.0, y_mid, 2.0 * rise - truss, landing, y_mid + width, 2.0 * rise))
@@ -103,18 +105,21 @@ def _add_unit(layout, rise, run, width, landing, truss, y0, two_flight, glazed, 
         layout["boxes"].append(_box(landing, y1 - glass, 0.0, landing + run, y1, rise + rail))
 
 
-def layout_escalator(esc_type, rise, inclination, width, landing, truss, rail, glass):
+def layout_escalator(
+        esc_type, rise, inclination, width, landing, truss, rail, glass, gap=GAP_MM):
     layout = {"boxes": [], "meshes": [], "curves": []}
     run = flight_run_mm(rise, inclination)
     two_flight = "two_flight" in esc_type
     parallel = "parallel" in esc_type
     glazed = esc_type.startswith("glazed")
-    _add_unit(layout, rise, run, width, landing, truss, 0.0, two_flight, glazed, glass, rail)
+    _add_unit(
+        layout, rise, run, width, landing, truss, 0.0, two_flight, glazed, glass, rail, gap)
     if parallel:
-        y2 = (width + GAP_MM) * (2.0 if two_flight else 1.0)
+        y2 = (width + gap) * (2.0 if two_flight else 1.0)
         if two_flight:
-            y2 = width + GAP_MM + width + GAP_MM
-        _add_unit(layout, rise, run, width, landing, truss, y2, two_flight, glazed, glass, rail)
+            y2 = width + gap + width + gap
+        _add_unit(
+            layout, rise, run, width, landing, truss, y2, two_flight, glazed, glass, rail, gap)
     if two_flight:
         overall = overall_length_two_flight_mm(rise, inclination, landing)
         total_rise = 2.0 * rise
@@ -139,6 +144,7 @@ def _self_check_two_flight_escalator():
     )
     assert abs(layout["overall_length"] - 13850.0) < 2.0
     assert layout["total_rise"] == 9200.0
+    assert abs(GAP_MM * 0.001 - 0.2) < 1e-12
 
 
 if HAS_RHINO:
@@ -223,7 +229,7 @@ if HAS_RHINO:
         layout = layout_escalator(
             esc_type, rise, inclination,
             WIDTH_MM * unit_scale, LANDING_MM * unit_scale, TRUSS_MM * unit_scale,
-            RAIL_MM * unit_scale, GLASS_MM * unit_scale,
+            RAIL_MM * unit_scale, GLASS_MM * unit_scale, GAP_MM * unit_scale,
         )
         layer_solid = "Escalator"
         layer_plan = "Escalator_Plan"

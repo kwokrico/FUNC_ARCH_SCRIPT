@@ -30,6 +30,8 @@ GAP_MM = 200.0
 DOOR_WIDTH_MM = 900.0
 HOSPITAL_DOOR_MM = 1300.0
 WIDE_LOBBY_MM = 3600.0
+CAR_HEIGHT_MM = 2300.0
+LOBBY_SLAB_MM = 50.0
 
 
 def resolve_type(raw, types, default):
@@ -72,15 +74,17 @@ def _box(x0, y0, z0, x1, y1, z1):
     )
 
 
-def _add_car(boxes, curves, x, car_w, car_d, extra, ftf, wall, door_w):
+def _add_car(boxes, curves, x, car_w, car_d, extra, ftf, wall, door_w, car_h=CAR_HEIGHT_MM):
     shaft_w = car_w + 2.0 * extra
     shaft_d = car_d + extra
     boxes.append(_box(x, 0.0, 0.0, x + wall, shaft_d, ftf))
     boxes.append(_box(x + shaft_w - wall, 0.0, 0.0, x + shaft_w, shaft_d, ftf))
     boxes.append(_box(x, shaft_d - wall, 0.0, x + shaft_w, shaft_d, ftf))
-    boxes.append(_box(x + extra, extra, 0.0, x + extra + car_w, extra + car_d, min(2300.0, ftf)))
+    boxes.append(_box(
+        x + extra, extra, 0.0, x + extra + car_w, extra + car_d, min(car_h, ftf)))
     mid = x + 0.5 * shaft_w
-    boxes.append(_box(mid - 0.5 * door_w, 0.0, 0.0, mid + 0.5 * door_w, wall, min(2300.0, ftf)))
+    boxes.append(_box(
+        mid - 0.5 * door_w, 0.0, 0.0, mid + 0.5 * door_w, wall, min(car_h, ftf)))
     curves.append([
         (x, 0.0, 0.0), (x + shaft_w, 0.0, 0.0), (x + shaft_w, shaft_d, 0.0),
         (x, shaft_d, 0.0), (x, 0.0, 0.0),
@@ -91,6 +95,7 @@ def _add_car(boxes, curves, x, car_w, car_d, extra, ftf, wall, door_w):
 def layout_elevator_array(
     array_type, car_w, car_d, count, lobby, extra, ftf, wall, gap, door_w,
     hospital_w=None, hospital_d=None, hospital_door=None, wide_lobby=None,
+    car_h=None, slab_h=None,
 ):
     if hospital_w is None:
         hospital_w = HOSPITAL_WIDTH_MM
@@ -100,6 +105,10 @@ def layout_elevator_array(
         hospital_door = HOSPITAL_DOOR_MM
     if wide_lobby is None:
         wide_lobby = WIDE_LOBBY_MM
+    if car_h is None:
+        car_h = CAR_HEIGHT_MM
+    if slab_h is None:
+        slab_h = LOBBY_SLAB_MM
     if array_type == "hospital_bed":
         car_w = hospital_w
         car_d = hospital_d
@@ -114,10 +123,10 @@ def layout_elevator_array(
     x = 0.0
     shaft_w = car_w + 2.0 * extra
     for i in range(n):
-        _add_car(boxes, curves, x, car_w, car_d, extra, ftf, wall, door_w)
+        _add_car(boxes, curves, x, car_w, car_d, extra, ftf, wall, door_w, car_h)
         x += shaft_w + gap
     total_w = x - gap
-    boxes.append(_box(0.0, -lobby, 0.0, total_w, 0.0, 50.0))
+    boxes.append(_box(0.0, -lobby, 0.0, total_w, 0.0, slab_h))
     curves.append([(0.0, -lobby, 0.0), (total_w, -lobby, 0.0), (total_w, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, -lobby, 0.0)])
     return {"boxes": boxes, "curves": curves, "count": n, "lobby_depth": lobby, "total_width": total_w}
 
@@ -137,6 +146,8 @@ def _self_check_elevator_array():
         SHAFT_EXTRA_MM, FLOOR_TO_FLOOR_MM, WALL_MM, GAP_MM, DOOR_WIDTH_MM,
     )
     assert hospital["count"] == 1
+    assert abs(CAR_HEIGHT_MM * 0.001 - 2.3) < 1e-12
+    assert abs(LOBBY_SLAB_MM * 0.001 - 0.05) < 1e-12
 
 
 if HAS_RHINO:
@@ -223,6 +234,7 @@ if HAS_RHINO:
             WALL_MM * unit_scale, GAP_MM * unit_scale, DOOR_WIDTH_MM * unit_scale,
             HOSPITAL_WIDTH_MM * unit_scale, HOSPITAL_DEPTH_MM * unit_scale,
             HOSPITAL_DOOR_MM * unit_scale, WIDE_LOBBY_MM * unit_scale,
+            CAR_HEIGHT_MM * unit_scale, LOBBY_SLAB_MM * unit_scale,
         )
         layer_solid = "Elevator_Array"
         layer_plan = "Elevator_Array_Plan"

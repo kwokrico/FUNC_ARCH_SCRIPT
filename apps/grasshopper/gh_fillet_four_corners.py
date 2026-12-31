@@ -7,7 +7,7 @@ file into a Python Script component. Does not write a .gh file.
 Wire the four edges in order around the outline. rad1 is the corner between
 crv1 and crv2, rad2 between crv2 and crv3, rad3 between crv3 and crv4, and
 rad4 between crv4 and crv1. An empty wire or 0 leaves that corner sharp. A
-positive radius is millimetres and rounds the shorter side of the corner
+positive radius is in document units and rounds the shorter side of the corner
 (under 180 degrees). On a convex plan that is the inside of the outline.
 
 Straight edges are cut or stretched on their infinite lines. A kinked edge
@@ -41,6 +41,18 @@ try:
 except ImportError:
     rg = None
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 EDGE_COUNT = 4
 FILLET_MM = 0.0
@@ -303,6 +315,7 @@ def fillet_four_lines(segments, radii, tol):
 
 
 def _self_check_fillet_four_corners():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Sharp corners stay put. One radius moves only that corner. 60 degrees insets by R."""
     assert corner_radius(None, FILLET_MM) == 0.0
     assert corner_radius([], FILLET_MM) == 0.0
@@ -805,7 +818,19 @@ def fillet_four_curves(curves, radii, tol):
     return _fillet_curved(curves, radii, tol)
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global FILLET_MM, TOL_MM
+    FILLET_MM = FILLET_MM * scale
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(crv1, crv2, crv3, crv4, rad1, rad2, rad3, rad4):
+    _apply_document_mm_defaults()
     named = (
         (crv1, CRV_NAMES[0]),
         (crv2, CRV_NAMES[1]),

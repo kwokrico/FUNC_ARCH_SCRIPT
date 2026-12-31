@@ -2,7 +2,7 @@
 
 Source: [The Adam AutoCAD Dynamic Block Library 2027](https://www.adamarch.com/autocad/) and the public catalog preview PDF.
 
-This note records what the public page shows, and how those examples are rebuilt as original Rhino 7 Grasshopper Python generators. It does not copy The Adam drawings, SVG paths, or DWG blocks. Dimensions are typical architectural sizes taken from the published demo readouts. Document units are millimetres (`mm = cm * 10`).
+This note records what the public page shows, and how those examples are rebuilt as original Rhino 7 Grasshopper Python generators. It does not copy The Adam drawings, SVG paths, or DWG blocks. Dimensions are typical architectural sizes taken from the published demo readouts. Named defaults are millimetres and scale to the Rhino document units.
 
 ## What the page is
 
@@ -18,7 +18,8 @@ Each example is one paste-ready GhPython file under `apps/grasshopper/`.
 
 - Rhino 7 GhPython / IronPython 2.7
 - Outputs only; no bake; no `.gh` file
-- Empty float wires (`0`) use the named millimetre defaults
+- Empty float wires (`0`) use the named millimetre defaults, scaled to the Rhino document units
+- Wired lengths stay in document units
 - Each script returns 3D solids plus plan, front, and side drafting curves
 - Shared placement inputs: `origin`, `rotation`, `flip`
 - Original simplified geometry, not traced linework

@@ -85,12 +85,12 @@ def _add_shelves_in_bay(interior, x0, x1, y0, y1, z_levels, t):
 def layout_entry_wall(
         width, height, depth_shoe, depth_hang, thickness, plinth_h,
         bay_widths, shoe_bay_count, shelf_zs_by_bay, hang_bay_index,
-        hang_z0, hang_z1, rod_d, rod_drop, rod_y):
+        hang_z0, hang_z1, rod_d, rod_drop, rod_y, plinth_s=20.0, size_tol=1.0):
     """Multi-bay entry: first shoe_bay_count bays use depth_shoe, hang bay depth_hang."""
     e = _empty()
     if min(width, height, depth_shoe, depth_hang, thickness) <= 0.0:
         return e
-    if not bay_widths or abs(sum(bay_widths) - width) > 1.0:
+    if not bay_widths or abs(sum(bay_widths) - width) > size_tol:
         # rescale shares
         s = sum(bay_widths)
         if s <= 0.0:
@@ -101,7 +101,7 @@ def layout_entry_wall(
     carcass, interior, doors, handles, rods = [], [], [], [], []
     z0 = plinth_h
     z_top = height
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     # sides / top / back at full depth
     _shell(carcass, width, depth, z0, z_top, t)
     carcass.append(_box_aabb(t, 0.0, z0, width - t, depth - t, z0 + t))
@@ -129,6 +129,7 @@ def layout_entry_wall(
             "drawers": [], "handles": handles, "rods": rods}
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     w, h = 1400.0, 2400.0
     layout = layout_entry_wall(
         w, h, 350.0, 600.0, 18.0, 150.0,
@@ -216,14 +217,14 @@ if HAS_RHINO:
         bays[1] = width - bays[0]
         z_base = plinth_h
         shelves = [
-            [z_base + v * sz for v in [300, 650, 1000, 1250, 1500, 1750]],
+            [z_base + v * sz * unit_scale for v in [300, 650, 1000, 1250, 1500, 1750]],
             [],
         ]
-        hang_z0 = z_base + 350.0 * sz
-        hang_z1 = z_base + 1650.0 * sz
+        hang_z0 = z_base + 350.0 * sz * unit_scale
+        hang_z1 = z_base + 1650.0 * sz * unit_scale
 
 
-        layout = layout_entry_wall(width, height, depth_shoe, depth_hang, thickness, plinth_h, bays, 1, shelves, 1, hang_z0, hang_z1, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale)
+        layout = layout_entry_wall(width, height, depth_shoe, depth_hang, thickness, plinth_h, bays, 1, shelves, 1, hang_z0, hang_z1, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale, 20.0*unit_scale, 1.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

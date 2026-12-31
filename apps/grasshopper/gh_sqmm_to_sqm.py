@@ -1,11 +1,11 @@
 # -*- coding: utf-8 -*-
-"""Convert square millimetres to square metres, optionally rounded.
+"""Convert document-unit area to square metres, optionally rounded.
 
 Rhino 7 Grasshopper Python Script (GhPython / IronPython 2.7). Paste this
 file into a Python Script component. Does not write a .gh file.
 
 Inputs (rename in the component; Type Hint / Access):
-  sqmm      float / List  - areas in square millimetres
+  sqmm      float / List  - areas in document units squared
   nearest   float / Item  - round each square-metre result to this step.
                             Example: 100. Empty wire, 0, or a missing input:
                             do not round. A float input with nothing wired
@@ -14,7 +14,7 @@ Inputs (rename in the component; Type Hint / Access):
 Outputs (rename in the component):
   sqm    - the same areas in square metres, same order
 
-1 m = 1000 mm, so 1 m2 = 1 000 000 mm2. Sign is kept (a hole area stays negative).
+A millimetre file divides by 1 000 000. A metre file passes area through. Sign is kept (a hole area stays negative).
 Halfway values round away from zero (150 with nearest 100 becomes 200).
 Do not copy this file into the Rhino 7 Editor scripts folder.
 """
@@ -27,6 +27,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 # Square millimetres in one square metre. 1000 mm x 1000 mm.
 SQMM_PER_SQM = 1000000.0
@@ -128,13 +140,23 @@ def _self_check_sqmm_to_sqm():
     assert _round_step(0.0) is None
     assert _round_step(None) is None
     assert _round_step("") is None
+    assert document_area_per_sqm(1.0) == SQMM_PER_SQM
+    assert document_area_per_sqm(0.001) == 1.0
+    assert sqmm_to_sqm(1.0, document_area_per_sqm(0.001)) == [1.0]
+
+
+
+def document_area_per_sqm(scale):
+    """Document-unit squared area in one square metre."""
+    metres = 1000.0 * float(scale)
+    return metres * metres
 
 
 def _run_ghpython(sqmm, nearest):
     if sqmm is None or sqmm == []:
         print("Name inputs: sqmm, nearest")
         return None
-    return sqmm_to_sqm(sqmm, SQMM_PER_SQM, nearest)
+    return sqmm_to_sqm(sqmm, document_area_per_sqm(unit_scale_from_mm()), nearest)
 
 
 try:

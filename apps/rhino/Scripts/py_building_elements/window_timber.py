@@ -22,13 +22,14 @@ FRAME_MM = 50.0
 MULLION_MM = 40.0
 GLASS_MM = 8.0
 SILL_MM = 900.0
+PANE_SPAN_MM = 500.0
 SWING_DEG = 90.0
 DEFAULT_ROWS = 2
 
 
-def pane_columns(width_mm):
+def pane_columns(width_mm, pane_span=PANE_SPAN_MM):
     """Keep about 500 mm per column. Default 2500 mm stays at 5 columns."""
-    cols = int(round(width_mm / 500.0))
+    cols = int(round(width_mm / float(pane_span)))
     if cols < 3:
         return 3
     if cols > 10:
@@ -47,9 +48,11 @@ def _blank():
     return {"boxes": [], "meshes": [], "curves": []}
 
 
-def layout_timber_window(width, height, wall, frame, mullion, glass, sill, swing_deg):
+def layout_timber_window(
+        width, height, wall, frame, mullion, glass, sill, swing_deg,
+        pane_span=PANE_SPAN_MM):
     layout = _blank()
-    cols = pane_columns(width)
+    cols = pane_columns(width, pane_span)
     rows = DEFAULT_ROWS
     z0 = sill
     z1 = sill + height
@@ -115,6 +118,8 @@ def _self_check_timber_window():
     assert pane_columns(4500.0) == 9
     assert pane_columns(800.0) == 3
     assert pane_columns(8000.0) == 10
+    assert pane_columns(2.5, PANE_SPAN_MM * 0.001) == 5
+    assert abs(WIDTH_MM * 0.001 - 2.5) < 1e-12
     layout = layout_timber_window(
         WIDTH_MM, HEIGHT_MM, WALL_THICK_MM, FRAME_MM, MULLION_MM, GLASS_MM, SILL_MM, SWING_DEG
     )
@@ -205,6 +210,7 @@ if HAS_RHINO:
             GLASS_MM * unit_scale,
             SILL_MM * unit_scale,
             SWING_DEG,
+            PANE_SPAN_MM * unit_scale,
         )
         layer_solid = "Window_Timber"
         layer_plan = "Window_Timber_Plan"

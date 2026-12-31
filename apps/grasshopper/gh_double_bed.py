@@ -31,6 +31,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 WIDTH_MM = 1600.0
 LENGTH_MM = 2000.0
 HEIGHT_MM = 550.0
@@ -47,13 +59,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def as_bool(value, default=False):
@@ -172,18 +185,40 @@ def _build_bed(width, length, height):
 
 
 def _self_check_double_bed():
+    assert abs(length_mm(WIDTH_MM * 0.001, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
+    assert abs(length_mm(None, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
     assert length_mm(0, WIDTH_MM) == WIDTH_MM
     assert length_mm(1800.0, WIDTH_MM) == 1800.0
     assert length_mm([], LENGTH_MM) == LENGTH_MM
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(width, length, height, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
     solids, plan, front, side = _build_bed(
-        length_mm(width, WIDTH_MM),
-        length_mm(length, LENGTH_MM),
-        length_mm(height, HEIGHT_MM),
+        length_mm(width, WIDTH_MM, scale),
+        length_mm(length, LENGTH_MM, scale),
+        length_mm(height, HEIGHT_MM, scale),
     )
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)

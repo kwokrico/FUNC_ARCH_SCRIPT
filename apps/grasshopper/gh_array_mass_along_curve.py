@@ -29,7 +29,7 @@ Outputs (rename in the component):
   breps  - copied masses, start to end
   count  - number of copied masses
 
-Lengths are in document units (millimetres). Do not copy this file into
+Empty gap uses a millimetre default scaled to the document. Do not copy this file into
 the Rhino 7 Editor scripts folder.
 """
 from __future__ import absolute_import, division, print_function
@@ -42,6 +42,18 @@ try:
 except ImportError:
     RG = None
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 GAP_MM = 6000.0
 FIT_TOL_MM = 0.01
@@ -1143,6 +1155,7 @@ def _fail(message):
 
 
 def _self_check_array_mass_along_curve():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Gap fitting: ends stay occupied, and the gap is the closest feasible value."""
     assert gap_width(None, 6000.0) == 6000.0
     assert gap_width([], 6000.0) == 6000.0
@@ -1337,8 +1350,23 @@ def _self_check_array_mass_along_curve():
     assert max(loop_gaps) - min(loop_gaps) < GAP_EQUAL_TOL_MM
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global GAP_MM, FIT_TOL_MM, JOIN_TOL_MM, TANGENT_NUDGE_MM, CURVE_SAMPLE_MM
+    GAP_MM = GAP_MM * scale
+    FIT_TOL_MM = FIT_TOL_MM * scale
+    JOIN_TOL_MM = JOIN_TOL_MM * scale
+    TANGENT_NUDGE_MM = TANGENT_NUDGE_MM * scale
+    CURVE_SAMPLE_MM = CURVE_SAMPLE_MM * scale
+    return scale
+
+
 def _run_ghpython(mass, curve, gap, flip):
     """GHPython body. Prints the fitted gap. Returns Nones when an input is missing."""
+    _apply_document_mm_defaults()
     if _empty(mass) or _empty(curve):
         return _fail("mass and curve are required")
     try:

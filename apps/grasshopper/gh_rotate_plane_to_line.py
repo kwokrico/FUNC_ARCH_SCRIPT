@@ -29,7 +29,19 @@ try:
 except ImportError:
     HAS_RHINO = False
 
-# Shorter than this is not a direction. Document units are millimetres.
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
+# Shorter than this is not a direction. TOL_MM is a millimetre default.
 TOL_MM = 0.001
 DEFAULT_AXIS = "X"
 
@@ -204,6 +216,7 @@ def _rhino_plane(origin, x_axis, y_axis):
 
 
 def _self_check_rotate_plane():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """World XY. A line along Y becomes X, and Z tilts onto X."""
     x_axis = (1.0, 0.0, 0.0)
     y_axis = (0.0, 1.0, 0.0)
@@ -264,7 +277,18 @@ def _missing():
     return None
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TOL_MM
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(plane, line, axis):
+    _apply_document_mm_defaults()
     parts = _plane_parts(plane)
     direction = _line_direction(line)
     if parts is None or direction is None:

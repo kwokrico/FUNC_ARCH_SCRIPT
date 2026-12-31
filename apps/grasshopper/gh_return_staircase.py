@@ -35,6 +35,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 DEFAULT_TREADS = 8
 LANDING_MM = 1200.0
 RISE_MM = 170.0
@@ -48,13 +60,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def as_bool(value, default=False):
@@ -197,6 +210,8 @@ def _build_stair(treads, landing, rise, tread, width):
 
 
 def _self_check_return_staircase():
+    assert abs(length_mm(WIDTH_MM * 0.001, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
+    assert abs(length_mm(None, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
     assert resolve_treads(0) == 8
     assert resolve_treads(None) == 8
     assert resolve_treads(2) == 3
@@ -207,14 +222,34 @@ def _self_check_return_staircase():
     assert length_mm(0, LANDING_MM) == LANDING_MM
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(treads_per_flight, landing_depth, rise, tread, width, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
     treads = resolve_treads(treads_per_flight)
-    landing = length_mm(landing_depth, LANDING_MM)
-    rise_mm = length_mm(rise, RISE_MM)
-    tread_mm = length_mm(tread, TREAD_MM)
-    width_mm = length_mm(width, WIDTH_MM)
+    landing = length_mm(landing_depth, LANDING_MM, scale)
+    rise_mm = length_mm(rise, RISE_MM, scale)
+    tread_mm = length_mm(tread, TREAD_MM, scale)
+    width_mm = length_mm(width, WIDTH_MM, scale)
     solids, plan, front, side = _build_stair(treads, landing, rise_mm, tread_mm, width_mm)
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)
@@ -224,7 +259,7 @@ def _run_ghpython(treads_per_flight, landing_depth, rise, tread, width, origin, 
         _place_all(front, place, rot, mirrored),
         _place_all(side, place, rot, mirrored),
         floor_to_floor_mm(treads, rise_mm),
-        overall_length_mm(treads, tread_mm, landing),
+        overall_length_mm(treads, tread_mm, landing, scale),
     )
 
 

@@ -31,6 +31,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 HEIGHT_MM = 6450.0
 CROWN_WIDTH_MM = 5450.0
 CROWN_DEPTH_MM = 3500.0
@@ -44,13 +56,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def as_bool(value, default=False):
@@ -173,6 +186,8 @@ def _build_palms(height):
 
 
 def _self_check_twin_palms():
+    assert abs(length_mm(HEIGHT_MM * 0.001, HEIGHT_MM, 0.001) - HEIGHT_MM) < 1e-9
+    assert abs(length_mm(None, HEIGHT_MM, 0.001) - HEIGHT_MM) < 1e-9
     assert length_mm(0, HEIGHT_MM) == HEIGHT_MM
     assert abs(scale_from_height(6450.0) - 1.0) < 1e-12
     assert abs(crown_width_mm(6450.0) - 5450.0) < 1e-9
@@ -181,10 +196,30 @@ def _self_check_twin_palms():
     assert abs(crown_width_mm(2500.0) / 2500.0 - 5450.0 / 6450.0) < 1e-12
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(height, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
-    height_mm = length_mm(height, HEIGHT_MM)
+    height_mm = length_mm(height, HEIGHT_MM, scale)
     solids, plan, front, side = _build_palms(height_mm)
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)
@@ -193,8 +228,8 @@ def _run_ghpython(height, origin, rotation, flip):
         _place_all(plan, place, rot, mirrored),
         _place_all(front, place, rot, mirrored),
         _place_all(side, place, rot, mirrored),
-        crown_width_mm(height_mm),
-        crown_depth_mm(height_mm),
+        crown_width_mm(height_mm) * scale,
+        crown_depth_mm(height_mm) * scale,
     )
 
 

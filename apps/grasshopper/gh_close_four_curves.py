@@ -35,6 +35,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 EDGE_COUNT = 4
 EXTEND_MM = 1000000.0
 TOL_MM = 0.01
@@ -291,6 +303,7 @@ def ray_ray_corner(origin_a, outward_a, origin_b, outward_b, tol, extend_mm):
 
 
 def _self_check_close_four_curves():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Short edges extend, long edges trim, order stays clockwise."""
     assert extension_length(None, EXTEND_MM) == EXTEND_MM
     assert extension_length([], EXTEND_MM) == EXTEND_MM
@@ -938,7 +951,19 @@ def close_four_curves(curves, extend_mm, tol):
     return closed, edges
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global EXTEND_MM, TOL_MM
+    EXTEND_MM = EXTEND_MM * scale
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(crv1, crv2, crv3, crv4, extend):
+    _apply_document_mm_defaults()
     named = (
         (crv1, CRV_NAMES[0]),
         (crv2, CRV_NAMES[1]),

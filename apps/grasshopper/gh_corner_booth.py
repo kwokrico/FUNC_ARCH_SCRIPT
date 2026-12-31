@@ -31,6 +31,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 TABLE_WIDTH_MM = 1450.0
 TABLE_DEPTH_MM = 800.0
 TABLE_TOP_MM = 750.0
@@ -51,13 +63,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def as_bool(value, default=False):
@@ -207,6 +220,8 @@ def _build_booth(table_width, chairs):
 
 
 def _self_check_corner_booth():
+    assert abs(length_mm(TABLE_WIDTH_MM * 0.001, TABLE_WIDTH_MM, 0.001) - TABLE_WIDTH_MM) < 1e-9
+    assert abs(length_mm(None, TABLE_WIDTH_MM, 0.001) - TABLE_WIDTH_MM) < 1e-9
     assert length_mm(0, TABLE_WIDTH_MM) == TABLE_WIDTH_MM
     assert length_mm(2100.0, TABLE_WIDTH_MM) == 2100.0
     assert resolve_chair_count(None) == 2
@@ -216,11 +231,31 @@ def _self_check_corner_booth():
     assert resolve_chair_count(9) == 4
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(table_width, chair_count, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
-    width = length_mm(table_width, TABLE_WIDTH_MM)
+    width = length_mm(table_width, TABLE_WIDTH_MM, scale)
     chairs = resolve_chair_count(chair_count)
     solids, plan, front, side = _build_booth(width, chairs)
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)

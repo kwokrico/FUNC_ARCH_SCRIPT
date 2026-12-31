@@ -22,6 +22,9 @@ except ImportError:
 
 HORIZONTAL_DOT_MAX = 0.9
 XY_TOL = 1e-12
+SPACING_MM = 150.0
+DEPTH_MM = 150.0
+THICKNESS_MM = 20.0
 
 
 def spaced_values(v_min, v_max, spacing):
@@ -71,6 +74,7 @@ def _self_check_louvre_helpers():
     assert abs(zs[-1] - 900.0) < 1e-9 or abs(zs[-1] - 1000.0) < 1e-9
     assert all(z <= 1000.0 + 1e-9 for z in zs)
     assert spaced_values(0.0, 10.0, 0.0) == []
+    assert abs(SPACING_MM * 0.001 - 0.15) < 1e-12
     assert facade_dir_from_normal(0.0, 0.0, 1.0) is None
     fd = facade_dir_from_normal(1.0, 0.0, 0.0)
     assert fd is not None
@@ -172,13 +176,13 @@ if HAS_RHINO:
         if direction is None:
             return
         unit_scale = rs.UnitScale(2, rs.UnitSystem())
-        spacing = rs.GetReal("Blade spacing", 150.0 * unit_scale)
+        spacing = rs.GetReal("Blade spacing", SPACING_MM * unit_scale)
         if spacing is None or spacing <= 0.0:
             return
-        depth = rs.GetReal("Blade depth", 150.0 * unit_scale)
+        depth = rs.GetReal("Blade depth", DEPTH_MM * unit_scale)
         if depth is None or depth <= 0.0:
             return
-        thickness = rs.GetReal("Blade thickness", 20.0 * unit_scale)
+        thickness = rs.GetReal("Blade thickness", THICKNESS_MM * unit_scale)
         if thickness is None or thickness <= 0.0:
             return
         tilt_deg = rs.GetReal("Blade tilt (degrees)", 0.0)

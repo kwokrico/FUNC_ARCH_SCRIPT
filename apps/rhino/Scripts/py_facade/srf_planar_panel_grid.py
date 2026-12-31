@@ -23,6 +23,9 @@ except ImportError:
 
 HORIZONTAL_DOT_MAX = 0.9
 XY_TOL = 1e-12
+PANEL_WIDTH_MM = 1500.0
+PANEL_HEIGHT_MM = 4200.0
+MIN_AREA_MM2 = 1.0
 
 
 def interior_splits(v_min, v_max, step):
@@ -69,6 +72,8 @@ def _self_check_panel_grid():
     ts = interior_splits(0.0, 4500.0, 1500.0)
     assert ts == [1500.0, 3000.0]
     assert interior_splits(0.0, 1000.0, 1500.0) == []
+    assert abs(PANEL_WIDTH_MM * 0.001 - 1.5) < 1e-12
+    assert abs(PANEL_HEIGHT_MM * 0.001 - 4.2) < 1e-12
     assert facade_dir_from_normal(0.0, 0.0, 1.0) is None
     fd = facade_dir_from_normal(1.0, 0.0, 0.0)
     assert fd is not None
@@ -179,10 +184,10 @@ if HAS_RHINO:
             return
 
         unit_scale = rs.UnitScale(2, rs.UnitSystem())
-        panel_w = rs.GetReal("Panel width", 1500.0 * unit_scale)
+        panel_w = rs.GetReal("Panel width", PANEL_WIDTH_MM * unit_scale)
         if panel_w is None or panel_w <= 0.0:
             return
-        panel_h = rs.GetReal("Panel height", 4200.0 * unit_scale)
+        panel_h = rs.GetReal("Panel height", PANEL_HEIGHT_MM * unit_scale)
         if panel_h is None or panel_h <= 0.0:
             return
 
@@ -190,7 +195,7 @@ if HAS_RHINO:
         ensure_layer("CRV")
         rs.EnableRedraw(False)
         tol = sc.doc.ModelAbsoluteTolerance
-        min_area = 1.0 * unit_scale * unit_scale
+        min_area = MIN_AREA_MM2 * unit_scale * unit_scale
         panel_count = 0
 
         for obj_id in obj_ids:

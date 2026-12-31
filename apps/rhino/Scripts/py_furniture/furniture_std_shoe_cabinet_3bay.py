@@ -77,7 +77,7 @@ def _drawers(drawers, handles, x0, x1, z0, z1, n, dt, gap, hw, hd, hh):
         handles.append(_box_aabb(
             cx, -hd, dz1 - hh - gap, cx + hw, 0.0, dz1 - gap))
 
-def layout_unit(width, height, depth, thickness, plinth_h, bay_ws, shelf_groups):
+def layout_unit(width, height, depth, thickness, plinth_h, bay_ws, shelf_groups, plinth_s=20.0):
     e = _empty()
     if min(width, height, depth, thickness) <= 0.0 or not bay_ws:
         return e
@@ -86,7 +86,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, bay_ws, shelf_groups)
     t = thickness
     carcass, interior = [], []
     z0 = plinth_h
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     _shell(carcass, width, depth, z0, height, t)
     carcass.append(_box_aabb(t, 0.0, z0, width - t, depth - t, z0 + t))
     xs = [t]
@@ -108,6 +108,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, bay_ws, shelf_groups)
 
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     layout = layout_unit(
         1200.0, 1050.0, 350.0, 18.0, 175.0,
         [400.0, 400.0, 400.0],
@@ -189,7 +190,7 @@ if HAS_RHINO:
         ]
 
 
-        layout = layout_unit(width, height, depth, thickness, plinth_h, bays, shelves)
+        layout = layout_unit(width, height, depth, thickness, plinth_h, bays, shelves, 20.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

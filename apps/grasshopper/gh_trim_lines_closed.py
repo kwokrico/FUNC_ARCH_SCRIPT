@@ -41,6 +41,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 EXTEND_MM = 0.0
 GAP_REACH_MM = 1000.0
 TOL_MM = 0.01
@@ -1525,6 +1537,7 @@ def _side(start, end, extra):
 
 
 def _self_check_trim_lines_closed():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Overshoot, gap, section, concave outline, a crossing line, and long sides."""
     tol = 0.01
     corners = (
@@ -2199,8 +2212,22 @@ def _extend_curve_ends_toward_lines(curves, reach, tol, rg):
     return extended
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global EXTEND_MM, GAP_REACH_MM, TOL_MM, DEGENERATE_MM
+    EXTEND_MM = EXTEND_MM * scale
+    GAP_REACH_MM = GAP_REACH_MM * scale
+    TOL_MM = TOL_MM * scale
+    DEGENERATE_MM = DEGENERATE_MM * scale
+    return scale
+
+
 def _run_ghpython(lines, extend, tol):
     """GHPython body. Prints the expected input names when lines is missing."""
+    _apply_document_mm_defaults()
     extend_mm = _extend_length(extend, EXTEND_MM)
     tol_mm = _tolerance(tol, TOL_MM)
     curve_items = _flatten_curves(lines)

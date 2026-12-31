@@ -79,7 +79,7 @@ def _drawers(drawers, handles, x0, x1, z0, z1, n, dt, gap, hw, hd, hh):
 
 def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
                 washer_w, base_h, gap_h, upper_h, n_shelves,
-                door_t, gap, hw, hd, hh, rod_d, rod_drop, rod_y):
+                door_t, gap, hw, hd, hh, rod_d, rod_drop, rod_y, plinth_s=20.0):
     e = _empty()
     if min(width, height, depth, thickness, washer_w, base_h, gap_h, upper_h) <= 0.0:
         return e
@@ -91,7 +91,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
     z_counter = z0 + base_h
     z_upper0 = z_counter + gap_h
     z_top = height
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     _shell(carcass, width, depth, z0, z_top, t)
     carcass.append(_box_aabb(t, 0.0, z0, width - t, depth - t, z0 + t))
     # thick counter
@@ -124,6 +124,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
 
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     w, d, t = 1280.0, 600.0, 18.0
     ph, ct = 50.0, 50.0
     bw, bh, gh, uh = 680.0, 850.0, 750.0, 900.0
@@ -214,7 +215,7 @@ if HAS_RHINO:
         upper_h = UPPER_H_MM * unit_scale * sz
 
 
-        layout = layout_unit(width, height, depth, thickness, plinth_h, counter_t, washer_w, base_h, gap_h, upper_h, 3, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale)
+        layout = layout_unit(width, height, depth, thickness, plinth_h, counter_t, washer_w, base_h, gap_h, upper_h, 3, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale, 20.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

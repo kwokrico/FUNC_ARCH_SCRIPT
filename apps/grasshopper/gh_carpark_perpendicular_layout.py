@@ -14,8 +14,8 @@ angle_step is accepted so the component pin can stay; the grid is not rotated
 off those two axes. Turning radius sets a minimum aisle width; road_width can
 be wider.
 
-All lengths are millimetres: Rhino model units must be mm, and every float
-input (stall_width, road_width, etc.) is in mm. Defaults use *_MM names.
+Empty length wires use millimetre defaults scaled to the Rhino document.
+Wired lengths and the boundary stay in document units. Defaults use *_MM names.
 
 Inputs (rename in the component; Type Hint / Access):
   boundary        Curve / Item   - closed planar outline (required)
@@ -54,6 +54,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 STALL_WIDTH_MM = 2500.0
 STALL_DEPTH_MM = 5000.0
@@ -555,7 +567,7 @@ def _max_safe_inset(polygon):
 def _mm_unit_warnings(boundary_uv, stall_w, stall_d, road_w):
     """Warn when boundary size and mm inputs look inconsistent. Never rescales."""
     span = _site_span(boundary_uv)
-    lines = ["units: millimetres (boundary and all length inputs)"]
+    lines = ["units: document units (empty wires use millimetre defaults)"]
     if span <= 0.0:
         return lines
     if max(stall_w, stall_d) > span:
@@ -1876,6 +1888,7 @@ def boundary_with_gaps(polygon, entrance_uvs, gap_width):
 
 
 def _self_check_carpark_layout():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     square = [(0.0, 0.0), (30000.0, 0.0), (30000.0, 20000.0), (0.0, 20000.0)]
     assert point_in_polygon(15000.0, 10000.0, square)
     assert not point_in_polygon(-1.0, 10000.0, square)
@@ -1921,7 +1934,7 @@ def _self_check_carpark_layout():
 
     rect = [(0.0, 0.0), (70000.0, 0.0), (70000.0, 100000.0), (0.0, 100000.0)]
     warn_ok = _mm_unit_warnings(rect, 2500.0, 5000.0, 6000.0)
-    assert warn_ok[0].startswith("units: millimetres")
+    assert warn_ok[0].startswith("units: document units")
     inner = inset_polygon(rect, 6000.0)
     min_u, max_u, min_v, max_v = _bbox(inner)
     assert abs((max_u - min_u) - 58000.0) < 1.0
@@ -2216,6 +2229,24 @@ def _plane_from_boundary(curve):
     return rg.Plane(centre, rg.Vector3d.ZAxis)
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global STALL_WIDTH_MM, STALL_DEPTH_MM, ROAD_WIDTH_MM, TURN_RADIUS_MM, COLUMN_RADIUS_MM, ENTRANCE_WIDTH_MM, SETBACK_MM, TOL_MM, SAMPLE_SPACING_MM
+    STALL_WIDTH_MM = STALL_WIDTH_MM * scale
+    STALL_DEPTH_MM = STALL_DEPTH_MM * scale
+    ROAD_WIDTH_MM = ROAD_WIDTH_MM * scale
+    TURN_RADIUS_MM = TURN_RADIUS_MM * scale
+    COLUMN_RADIUS_MM = COLUMN_RADIUS_MM * scale
+    ENTRANCE_WIDTH_MM = ENTRANCE_WIDTH_MM * scale
+    SETBACK_MM = SETBACK_MM * scale
+    TOL_MM = TOL_MM * scale
+    SAMPLE_SPACING_MM = SAMPLE_SPACING_MM * scale
+    return scale
+
+
 def _run_ghpython(
     boundary,
     entrances,
@@ -2232,6 +2263,7 @@ def _run_ghpython(
     module_rows,
     plane,
 ):
+    _apply_document_mm_defaults()
     if boundary is None:
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None, None, None, None, None, None

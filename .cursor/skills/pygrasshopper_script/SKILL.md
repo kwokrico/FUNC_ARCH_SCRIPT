@@ -51,11 +51,13 @@ Type Hint is Grasshopper’s hint (Curve, Mesh, float, int, bool, Point, Brep, a
 
 ## Dimensions
 
-The Rhino document unit is millimetres. I always use mm as the default unit for my model. A `*_MM` value is millimetres in the model. Say "mm" in messages. Do not ask which unit the model uses, and do not scale millimetres on the way into Rhino.
+Named `*_MM` defaults are millimetres. Scale those defaults, tolerances, and millimetre thresholds to the Rhino document with `Rhino.RhinoMath.UnitScale(Rhino.UnitSystem.Millimeters, scriptcontext.doc.ModelUnitSystem)`. If the file is millimetres the scale is 1. If the file is metres, 900 mm becomes 0.9. Say "mm" when naming a default. Do not ask which unit the model uses.
 
 Put every length, width, height, thickness, spacing, or angle in a named `*_MM` (or degree) variable at the top of the function that uses it. No magic numbers in geometry code.
 
-A length the user should change is a component input. The named constant is the default when that input is `None`, `[]`, or `<= 0`. A Grasshopper float with nothing wired arrives as `0`, not `None`, because a float cannot be null. `0` and "empty" are the same wire.
+A length the user should change is a component input. The named constant is the default when that input is `None`, `[]`, or `<= 0`. A Grasshopper float with nothing wired arrives as `0`, not `None`, because a float cannot be null. `0` and "empty" are the same wire. An empty wire uses the millimetre default times the document scale. A wired length is already in document units; do not scale it again. Picked geometry stays in document units.
+
+CPython `_self_check_*` stays in millimetres with scale `1.0`. Import `Rhino` and `scriptcontext` only on the Grasshopper run path.
 
 ## IronPython 2.7
 
@@ -118,13 +120,25 @@ except ImportError:
 OFFSET_MM = 50.0
 
 
-def offset_length(dist, default_mm):
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
+def offset_length(dist, default_mm, scale=1.0):
     """Offset distance. None, [], and <= 0 are an empty float wire."""
     if dist is None or dist == []:
-        return float(default_mm)
+        return float(default_mm) * float(scale)
     dist = float(dist)
     if dist <= 0.0:
-        return float(default_mm)
+        return float(default_mm) * float(scale)
     return dist
 
 
@@ -135,13 +149,15 @@ def _self_check_offset():
     assert offset_length(0.0, 50.0) == 50.0
     assert offset_length(-1.0, 50.0) == 50.0
     assert offset_length(12.5, 50.0) == 12.5
+    assert offset_length(None, 50.0, 0.001) == 0.05
+    assert offset_length(12.5, 50.0, 0.001) == 12.5
 
 
 def _run_ghpython(curve, dist):
     if curve is None:
         print("Name inputs: curve, dist")
         return None
-    distance = offset_length(dist, OFFSET_MM)
+    distance = offset_length(dist, OFFSET_MM, unit_scale_from_mm())
     if not HAS_RHINO:
         raise RuntimeError("Rhino.Geometry is required")
     return curve  # replace with the real Rhino.Geometry call; distance is the offset
@@ -178,6 +194,7 @@ elif __name__ == "__main__":
 - Loading IronPython from `Rhino 7\System`, or looking for `ipy.exe`. Use `Plug-ins\IronPython`.
 - Leaving the compile probe in the Grasshopper folder.
 - Treating an empty float wire as `None`. It arrives as `0`.
-- Asking which document unit the model uses. It is millimetres.
+- Asking which document unit the model uses. Defaults are millimetres and scale to the document.
+- Scaling a wired length that is already in document units.
 - Hardcoding `1500` instead of a `*_MM` input default
 - Baking with `rs.Add*` when the user asked for component outputs

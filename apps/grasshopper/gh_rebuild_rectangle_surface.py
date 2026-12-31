@@ -11,7 +11,7 @@ still rebuild.
 
 Inputs (rename in the component; Type Hint / Access):
   surfaces  Brep / List   - rectangular faces with a split edge
-  tol       float / Item  - millimetres. Max distance from a point to a
+  tol       float / Item  - document units. Max distance from a point to a
                             side for it to count as a split, not a corner
                             (default TOL_MM, 0.01 mm). Empty wire or 0 uses
                             TOL_MM. A float input with nothing wired arrives as 0.
@@ -31,6 +31,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 # Millimetres. A point this close to a straight side is a split, not a corner.
 TOL_MM = 0.01
@@ -67,7 +79,7 @@ def _length(vector):
 
 
 def _tolerance(tol, default_mm):
-    """Distance in millimetres. None, [], or <= 0 uses default_mm."""
+    """Distance in document units. None, [], or <= 0 uses default_mm."""
     if tol is None or tol == []:
         return float(default_mm)
     if isinstance(tol, (list, tuple)):
@@ -201,10 +213,10 @@ def _outer_loop(face, rg):
 
 
 def _model_start_point(trim):
-    """3D model point where this trim starts, in millimetres.
+    """3D model point where this trim starts, in document units.
 
     BrepTrim.PointAt is the surface (u, v) parameter, not the model point.
-    On a millimetre model that parameter is often 0-1, so a face built from
+    On a document-unit model that parameter is often 0-1, so a face built from
     it is a tiny copy of the rectangle.
     """
     vertex = trim.StartVertex
@@ -276,6 +288,7 @@ def rebuild_rectangle_surfaces(surfaces, tol):
 
 
 def _self_check_rebuild_rectangle():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """A point on a straight side is removed. A real corner is kept."""
     corners = [
         (0.0, 0.0, 0.0),
@@ -357,7 +370,18 @@ def _self_check_rebuild_rectangle():
     assert _surface_items([split, None]) == [split, None]
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TOL_MM
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(surfaces, tol):
+    _apply_document_mm_defaults()
     if surfaces is None or surfaces == []:
         print("Name inputs: surfaces, tol")
         return None

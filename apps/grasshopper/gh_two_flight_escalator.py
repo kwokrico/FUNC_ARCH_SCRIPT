@@ -32,6 +32,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 RISE_MM = 4600.0
 INCLINATION_DEG = 30.0
 WIDTH_MM = 1000.0
@@ -45,13 +57,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def angle_deg(value, default_deg):
@@ -221,6 +234,8 @@ def _build_escalator(rise, inclination):
 
 
 def _self_check_two_flight_escalator():
+    assert abs(length_mm(WIDTH_MM * 0.001, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
+    assert abs(length_mm(None, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
     run = flight_run_mm(4600.0, 30.0)
     assert abs(run - 4600.0 / math.tan(math.radians(30.0))) < 1e-9
     length = overall_length_mm(4600.0, 30.0, LANDING_MM)
@@ -230,11 +245,31 @@ def _self_check_two_flight_escalator():
     assert abs(2.0 * 4600.0 - 9200.0) < 1e-9
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(rise_per_flight, inclination, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
-    rise = length_mm(rise_per_flight, RISE_MM)
+    rise = length_mm(rise_per_flight, RISE_MM, scale)
     angle = angle_deg(inclination, INCLINATION_DEG)
     solids, plan, front, side, run = _build_escalator(rise, angle)
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)
@@ -243,8 +278,8 @@ def _run_ghpython(rise_per_flight, inclination, origin, rotation, flip):
         _place_all(plan, place, rot, mirrored),
         _place_all(front, place, rot, mirrored),
         _place_all(side, place, rot, mirrored),
-        rise * 2.0,
-        run + 2.0 * LANDING_MM,
+        rise * 2.0 * scale,
+        (run + 2.0 * LANDING_MM) * scale,
     )
 
 

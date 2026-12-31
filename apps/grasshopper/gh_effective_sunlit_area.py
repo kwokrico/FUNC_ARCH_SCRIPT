@@ -14,7 +14,7 @@ Outputs (rename in the component):
   areas    - those face areas (Cull Pattern list)
   pattern  - True/False per face
 
-Comparison is >= (3 means 3+ hours). Area is in document units.
+Comparison is >= (3 means 3+ hours). Area stays in document units squared.
 Do not copy this file into the Rhino 7 Editor scripts folder.
 """
 from __future__ import absolute_import, division, print_function

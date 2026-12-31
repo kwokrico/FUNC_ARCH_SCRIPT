@@ -4,7 +4,7 @@ Source idea list: [The Adam AutoCAD Dynamic Block Library 2027](https://www.adam
 
 Related note: [../grasshopper/adamarch-build-plan.md](../grasshopper/adamarch-build-plan.md) covers the 18 public demo and sample Grasshopper generators. Those files stay as behaviour references. This spec is the Rhino 7 Python Editor family-per-type build.
 
-Document units are millimetres.
+Named defaults are millimetres. Scripts scale those defaults to the Rhino document units, so a metre file still builds at the right size.
 
 ## 1. Purpose and non-goals
 
@@ -95,6 +95,8 @@ Language and units:
 - No f-strings, no type annotations
 - Lengths live in named `*_MM` constants
 - Prompt defaults are scaled with `rs.UnitScale(2, rs.UnitSystem())`
+- If the document is metres, millimetre defaults convert automatically
+- Typed lengths stay in document units
 - Abort if any `Get*` call returns `None`
 
 ### Shared prompts

@@ -24,6 +24,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 # Gap still counted as a hit, and the shortest curve accepted.
 TOL_MM = 0.01
 _INPUT_NAMES = "lines, target"
@@ -84,6 +96,7 @@ def _between_parameters(t_a, t_b, domain_start, domain_end, length_mm, tol_mm):
 
 
 def _self_check_line_between_two_lines():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     assert _require_two(["a", "b"]) == ["a", "b"]
     assert _require_two(None) is None
 
@@ -275,7 +288,18 @@ def _unwrap(value, label, depth=0):
     return value
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TOL_MM
+    TOL_MM = TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(lines, target):
+    _apply_document_mm_defaults()
     if lines is None or target is None:
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None

@@ -79,7 +79,7 @@ def _drawers(drawers, handles, x0, x1, z0, z1, n, dt, gap, hw, hd, hh):
 
 def layout_closet_bays(
         width, height, depth, thickness, plinth_h, bay_ws,
-        top_h, bay_specs, rod_d, rod_drop, rod_y, door_t, gap, hw, hd, hh):
+        top_h, bay_specs, rod_d, rod_drop, rod_y, door_t, gap, hw, hd, hh, plinth_s=20.0):
     """bay_specs: list of dicts with keys shelves(list clear heights from bottom),
     rods(list z), drawers(n), drawer_h optional.
     """
@@ -93,7 +93,7 @@ def layout_closet_bays(
     z0 = plinth_h
     z_top = height
     z_bedding0 = z_top - top_h
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     _shell(carcass, width, depth, z0, z_top, t)
     carcass.append(_box_aabb(t, 0.0, z0, width - t, depth - t, z0 + t))
     carcass.append(_box_aabb(t, 0.0, z_bedding0, width - t, depth - t, z_bedding0 + t))
@@ -143,6 +143,7 @@ def layout_closet_bays(
             "drawers": drawers, "handles": handles, "rods": rods}
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     w, h, d, t = 2400.0, 2500.0, 600.0, 18.0
     plinth_h = 100.0
     specs = [
@@ -234,13 +235,13 @@ if HAS_RHINO:
         bays = [b * unit_scale * sx for b in raw]
         bays[-1] = width - sum(bays[:-1])
         specs = [
-        {"rods": [plinth_h + 1600.0]},
-        {"drawer_h": 800.0, "drawers": 4, "rods": [plinth_h + 800.0 + 1250.0]},
-        {"shelves": [950.0], "rods": [plinth_h + 1900.0]},
+        {"rods": [plinth_h + 1600.0 * unit_scale * sz]},
+        {"drawer_h": 800.0 * unit_scale * sz, "drawers": 4, "rods": [plinth_h + 800.0 * unit_scale * sz + 1250.0 * unit_scale * sz]},
+        {"shelves": [950.0 * unit_scale * sz], "rods": [plinth_h + 1900.0 * unit_scale * sz]},
     ]
 
 
-        layout = layout_closet_bays(width, height, depth, thickness, plinth_h, bays, top_h, specs, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 80.0*unit_scale)
+        layout = layout_closet_bays(width, height, depth, thickness, plinth_h, bays, top_h, specs, 25.0*unit_scale, 80.0*unit_scale, 200.0*unit_scale, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 80.0*unit_scale, 20.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

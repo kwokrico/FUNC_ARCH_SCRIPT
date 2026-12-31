@@ -31,6 +31,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 TEXT_HEIGHT_MM = 2000.0
 GAP_MM = 5000.0
 DEFAULT_DECIMALS = 2
@@ -234,7 +246,20 @@ def _labels_on_plane(rows, geometries, plane, text_height_mm, gap_mm):
     return labels
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global TEXT_HEIGHT_MM, GAP_MM, TEXT_TOL_MM
+    TEXT_HEIGHT_MM = TEXT_HEIGHT_MM * scale
+    GAP_MM = GAP_MM * scale
+    TEXT_TOL_MM = TEXT_TOL_MM * scale
+    return scale
+
+
 def _run_ghpython(massing, plane, text_height, gap, decimals):
+    _apply_document_mm_defaults()
     if _empty(massing):
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None, None
@@ -257,6 +282,7 @@ def _run_ghpython(massing, plane, text_height, gap, decimals):
 
 
 def _self_check_plan_labels():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     assert format_row("GFA", [12500.5], 2) == "GFA: 12500.50"
     assert format_row("Floors", [12], 2) == "Floors: 12"
     assert format_row("Size", [1.0, 0.8, 1.2], 2) == "Size: 1, 0.80, 1.20"

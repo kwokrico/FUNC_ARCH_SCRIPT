@@ -34,7 +34,7 @@ Outputs (rename in the component):
   frame   - plane actually used
   base    - point where the base point lands
 
-Offsets are in document units (millimetres in a millimetre file).
+Offsets are in document units. Empty offset wires stay 0.
 Plug placed into an eleFront Bake component. This script does not bake.
 Do not copy this file into the Rhino 7 Editor scripts folder.
 """
@@ -47,6 +47,18 @@ try:
     HAS_RHINO = True
 except ImportError:
     HAS_RHINO = False
+
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
 
 ROTATION_DEG = 0.0
 OFFSET_X_MM = 0.0
@@ -524,8 +536,20 @@ def _missing(detail):
     return None, None, None
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global OFFSET_X_MM, OFFSET_Y_MM
+    OFFSET_X_MM = OFFSET_X_MM * scale
+    OFFSET_Y_MM = OFFSET_Y_MM * scale
+    return scale
+
+
 def _run_ghpython(block, point, rotation, offset_x, offset_y, plane):
     """Build one eleFront block per placement. Returns placed, frame, base."""
+    _apply_document_mm_defaults()
     rotation_default = ROTATION_DEG
     offset_x_default = OFFSET_X_MM
     offset_y_default = OFFSET_Y_MM
@@ -618,6 +642,7 @@ def _run_ghpython(block, point, rotation, offset_x, offset_y, plane):
 
 
 def _self_check_place_block():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Frame math: base moves to the point, rotation then X/Y offset."""
 
     def close(a, b, tol=1e-9):

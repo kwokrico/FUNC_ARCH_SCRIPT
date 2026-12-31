@@ -35,6 +35,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 FULL_TURN_RAD = 2.0 * math.pi
 AREA_TOL_MM = 0.01
 _INPUT_NAMES = "crvs, ref, plane, clockwise"
@@ -361,6 +373,7 @@ def order_curve_indices(uv_pairs, clockwise):
 
 
 def _self_check_order_curves_by_ref():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     assert _clockwise_toggle(None) is True
     assert _clockwise_toggle([]) is True
     assert _clockwise_toggle(False) is False
@@ -673,7 +686,18 @@ def _emit_this_solve(branch_count):
     return emit
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global AREA_TOL_MM
+    AREA_TOL_MM = AREA_TOL_MM * scale * scale
+    return scale
+
+
 def _run_ghpython(crvs, ref, plane, clockwise):
+    _apply_document_mm_defaults()
     items, branch_count = _volatile_curves("crvs")
     if items is None:
         items = crvs

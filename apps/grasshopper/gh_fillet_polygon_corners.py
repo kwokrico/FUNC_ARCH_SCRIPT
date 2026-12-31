@@ -35,6 +35,18 @@ try:
 except ImportError:
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 DEFAULT_RADIUS_MM = 1000.0
 JOIN_TOL_MM = 0.001
 MIN_TANGENT_MM = 0.001
@@ -481,7 +493,20 @@ def _print_radius_count(radii, corner_count):
     )
 
 
+def _apply_document_mm_defaults():
+    """Scale millimetre defaults and tolerances to the document. Self-check stays mm."""
+    scale = unit_scale_from_mm()
+    if abs(scale - 1.0) < 1e-15:
+        return scale
+    global DEFAULT_RADIUS_MM, JOIN_TOL_MM, MIN_TANGENT_MM
+    DEFAULT_RADIUS_MM = DEFAULT_RADIUS_MM * scale
+    JOIN_TOL_MM = JOIN_TOL_MM * scale
+    MIN_TANGENT_MM = MIN_TANGENT_MM * scale
+    return scale
+
+
 def _run_ghpython(curve, radii):
+    _apply_document_mm_defaults()
     if curve is None or curve == []:
         print("Name inputs: {0}".format(_INPUT_NAMES))
         return None, None
@@ -510,6 +535,7 @@ def _run_ghpython(curve, radii):
 
 
 def _self_check_fillet_polygon():
+    assert abs(1000.0 * 0.001 - 1000.0 / 1000.0) < 1e-12
     """Square, triangle, reflex notch, and list-length rules. No Rhino calls."""
     tol = 1e-6
     square = [

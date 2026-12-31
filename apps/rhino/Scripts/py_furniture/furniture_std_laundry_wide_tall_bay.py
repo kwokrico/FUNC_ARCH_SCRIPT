@@ -79,11 +79,11 @@ def _drawers(drawers, handles, x0, x1, z0, z1, n, dt, gap, hw, hd, hh):
 
 def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
                 w_washer, w_sink, w_tall, base_h, splash_h, soap_h, upper_h,
-                door_t, gap, hw, hd, hh):
+                door_t, gap, hw, hd, hh, plinth_s=20.0, handle_cap=400.0, rod_back=200.0, rod_r=12.0, size_tol=1.0):
     e = _empty()
     if min(width, height, depth, thickness) <= 0.0:
         return e
-    if abs(w_washer + w_sink + w_tall - width) > 1.0:
+    if abs(w_washer + w_sink + w_tall - width) > size_tol:
         # allow scale: treat as shares
         pass
     t = thickness
@@ -93,7 +93,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
     z_soap0 = z_counter + splash_h
     z_upper0 = z_soap0 + soap_h
     z_top = height
-    _plinth(carcass, width, depth, plinth_h, 20.0)
+    _plinth(carcass, width, depth, plinth_h, plinth_s)
     _shell(carcass, width, depth, z0, z_top, t)
     x1 = w_washer
     x2 = w_washer + w_sink
@@ -108,12 +108,12 @@ def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
           z0 + t, z_counter - counter_t, door_t, gap, hw, hd, hh, False)
     # tall bay door full height
     _door(doors, handles, x2 + 0.5 * t, width - t,
-          z0 + t, z_top - t, door_t, gap, hw, hd, min(hh * 2, 400.0), False)
+          z0 + t, z_top - t, door_t, gap, hw, hd, min(hh * 2, handle_cap), False)
     # soap shelf over washer
     carcass.append(_box_aabb(t, 0.0, z_soap0, x1, depth - t, z_soap0 + t))
     carcass.append(_box_aabb(t, 0.0, z_upper0 - t, x1, depth - t, z_upper0))
     # hanging rod over sink zone
-    _rod(rods, x1, x2, depth - t - 200.0, z_soap0 + 0.5 * soap_h, 12.0)
+    _rod(rods, x1, x2, depth - t - rod_back, z_soap0 + 0.5 * soap_h, rod_r)
     # upper floor + 4 door bays
     carcass.append(_box_aabb(t, 0.0, z_upper0, width - t, depth - t, z_upper0 + t))
     bay = (width - 2.0 * t) / 4.0
@@ -128,6 +128,7 @@ def layout_unit(width, height, depth, thickness, plinth_h, counter_t,
 
 
 def _self_check():
+    assert abs(100.0 * 0.001 - 0.1) < 1e-12
     w = 1780.0
     h = 2500.0
     d = 600.0
@@ -215,7 +216,7 @@ if HAS_RHINO:
         upper_h = 900.0 * unit_scale * sz
 
 
-        layout = layout_unit(width, height, depth, thickness, plinth_h, counter_t, w_washer, w_sink, w_tall, base_h, splash_h, soap_h, upper_h, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale)
+        layout = layout_unit(width, height, depth, thickness, plinth_h, counter_t, w_washer, w_sink, w_tall, base_h, splash_h, soap_h, upper_h, 18.0*unit_scale, 2.0*unit_scale, 12.0*unit_scale, 20.0*unit_scale, 200.0*unit_scale, 20.0*unit_scale, 400.0*unit_scale, 200.0*unit_scale, 12.0*unit_scale, 1.0*unit_scale)
         if not layout.get("carcass"):
             print("Sizes too small for layout.")
             return

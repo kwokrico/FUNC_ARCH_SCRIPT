@@ -34,6 +34,18 @@ except ImportError:
     rg = None
     HAS_RHINO = False
 
+def unit_scale_from_mm():
+    """Document units per millimetre. CPython self-check uses 1.0."""
+    if not HAS_RHINO:
+        return 1.0
+    import Rhino
+    import scriptcontext
+    return Rhino.RhinoMath.UnitScale(
+        Rhino.UnitSystem.Millimeters,
+        scriptcontext.doc.ModelUnitSystem,
+    )
+
+
 RUN_MM = 6000.0
 RISE_MM = 400.0
 WIDTH_MM = 1840.0
@@ -47,13 +59,14 @@ def _empty(value):
     return value is None or value == []
 
 
-def length_mm(value, default_mm):
+def length_mm(value, default_mm, scale=1.0):
+    """Empty wire: millimetre default. Wired: document units to millimetres."""
     if _empty(value):
         return float(default_mm)
     number = float(value)
     if number <= 0.0:
         return float(default_mm)
-    return number
+    return number / float(scale)
 
 
 def as_bool(value, default=False):
@@ -203,6 +216,8 @@ def _build_ramp(run, rise, width, landing):
 
 
 def _self_check_landing_ramp():
+    assert abs(length_mm(WIDTH_MM * 0.001, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
+    assert abs(length_mm(None, WIDTH_MM, 0.001) - WIDTH_MM) < 1e-9
     assert abs(slope_percent(400.0, 6000.0) - 6.666666666666667) < 1e-9
     assert deck_length_mm(6000.0, 1600.0) == 7600.0
     assert abs(slope_percent(400.0, 3600.0) - 11.11111111111111) < 1e-9
@@ -210,13 +225,33 @@ def _self_check_landing_ramp():
     assert length_mm(8400.0, RUN_MM) == 8400.0
 
 
+
+def _scale_geom_list(items, scale):
+    """Scale millimetre geometry into document units about the local origin."""
+    if items is None:
+        return None
+    if abs(float(scale) - 1.0) < 1e-15:
+        return items
+    xform = rg.Transform.Scale(rg.Point3d.Origin, float(scale))
+    scaled = []
+    for item in items:
+        dup = item.Duplicate()
+        dup.Transform(xform)
+        scaled.append(dup)
+    return scaled
+
 def _run_ghpython(run, rise, width, landing, origin, rotation, flip):
+    scale = unit_scale_from_mm()
     _require_rhino()
-    run_mm = length_mm(run, RUN_MM)
-    rise_mm = length_mm(rise, RISE_MM)
-    width_mm = length_mm(width, WIDTH_MM)
-    landing_mm = length_mm(landing, LANDING_MM)
+    run_mm = length_mm(run, RUN_MM, scale)
+    rise_mm = length_mm(rise, RISE_MM, scale)
+    width_mm = length_mm(width, WIDTH_MM, scale)
+    landing_mm = length_mm(landing, LANDING_MM, scale)
     solids, plan, front, side = _build_ramp(run_mm, rise_mm, width_mm, landing_mm)
+    solids = _scale_geom_list(solids, scale)
+    plan = _scale_geom_list(plan, scale)
+    front = _scale_geom_list(front, scale)
+    side = _scale_geom_list(side, scale)
     place = origin_xyz(origin)
     rot = rotation_deg(rotation)
     mirrored = as_bool(flip, False)
@@ -225,7 +260,7 @@ def _run_ghpython(run, rise, width, landing, origin, rotation, flip):
         _place_all(plan, place, rot, mirrored),
         _place_all(front, place, rot, mirrored),
         _place_all(side, place, rot, mirrored),
-        deck_length_mm(run_mm, landing_mm),
+        deck_length_mm(run_mm, landing_mm, scale),
         slope_percent(rise_mm, run_mm),
     )
 
