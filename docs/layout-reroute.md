@@ -30,7 +30,7 @@ Host fallbacks stayed the same: `RHINO_SCRIPTS_PATH` and `PYREVIT_EXTENSIONS_PAT
 | `Aedas_AI_Testing/.cursor/skills/revit-family-office-review/` | `.cursor/skills/revit-family-office-review/` |
 | `Aedas_AI_Testing/.cursor/skills/revit-room-qa/` | `.cursor/skills/revit-room-qa/` |
 | `AdamArch_Grasshopper_Build_Plan.md` | `docs/grasshopper/adamarch-build-plan.md` |
-| `AdamArch_Named_Family_Spec.md` | `docs/grasshopper/adamarch-named-family-spec.md` |
+| `AdamArch_Named_Family_Spec.md` | `docs/rhino/adamarch-named-family-spec.md` |
 | `pyRevit_Usage_And_Scripting.md` | `docs/revit/pyrevit-usage.md` |
 | `docs/superpowers/specs/2026-09-10-pyrevit-script-capability-design.md` | `docs/revit/pyrevit-capability.md` |
 | `docs/superpowers/specs/2026-09-15-rhino3dm-furniture-to-revit-design.md` | `docs/revit/furniture-3dm-import.md` |

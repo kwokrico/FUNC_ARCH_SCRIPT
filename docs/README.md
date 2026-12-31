@@ -12,11 +12,11 @@ Live notes, specs, and plans for this repo. Dates stay inside each file.
 - [rhino/wall-skirting.md](rhino/wall-skirting.md) — `crv_wall_skirting` design
 - [rhino/shopfront-double-height/design.md](rhino/shopfront-double-height/design.md) — double-height shopfront design
 - [rhino/shopfront-double-height/plan.md](rhino/shopfront-double-height/plan.md) — double-height shopfront implementation plan
+- [rhino/adamarch-named-family-spec.md](rhino/adamarch-named-family-spec.md) — named family catalog spec for Rhino Python Editor scripts
 
 ## Grasshopper
 
 - [grasshopper/adamarch-build-plan.md](grasshopper/adamarch-build-plan.md) — Adam Arch demo generators
-- [grasshopper/adamarch-named-family-spec.md](grasshopper/adamarch-named-family-spec.md) — named family catalog spec
 
 ## Revit
 
