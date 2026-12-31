@@ -9,8 +9,10 @@ Notes, specs, and plans live in `docs/`. See `docs/README.md`.
 Path handoff from Aedas_AI_Testing is in `docs/layout-reroute.md`.
 Voidcreate is not in this repo.
 
+CPython checks cover `src/`, `scripts/`, and `tests/` only. Do not rewrite `apps/` with those checks.
+
 ## Verification
 
-Run `python scripts/verify.py`. Report the exit code and remaining limits.
+Run `uv run python scripts/verify.py`. Report the exit code and remaining limits.
 Do not load `.env` or production data for tests. Do not weaken checks to hide failures.
 Live Rhino or pyRevit folder sync is not the verify gate.

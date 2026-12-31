@@ -1,0 +1,15 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format --check src scripts tests
+        language: unsupported
+        pass_filenames: false
+        files: ^(src|scripts|tests)/
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check src scripts tests
+        language: unsupported
+        pass_filenames: false
+        files: ^(src|scripts|tests)/

@@ -24,3 +24,13 @@ packages = ["src/func_arch_script"]
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+
+[tool.ruff]
+src = ["src", "scripts", "tests"]
+extend-exclude = ["apps"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = ["src", "."]
+explicit_package_bases = true
+files = ["src", "scripts", "tests"]

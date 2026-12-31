@@ -1,13 +1,11 @@
-# -*- coding: utf-8 -*-
 """One-way copy of repo Rhino scripts into this PC's Rhino 7 scripts folder."""
-from __future__ import absolute_import, division, print_function
 
 import hashlib
 import shutil
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
 
 FALLBACK_RHINO_SCRIPTS_PATH = (
     r"C:\Users\Rico\AppData\Roaming\McNeel\Rhinoceros\7.0\scripts"
@@ -51,7 +49,7 @@ def file_digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def find_env_file(start: Path) -> Optional[Path]:
+def find_env_file(start: Path) -> Path | None:
     for folder in [start] + list(start.parents):
         candidate = folder / ".env"
         if candidate.is_file():
@@ -63,7 +61,7 @@ def read_env_value(env_path: Path, key: str) -> str:
     try:
         lines = env_path.read_text(encoding="utf-8").splitlines()
     except OSError as exc:
-        raise SystemExit("Cannot read {0}: {1}".format(env_path, exc))
+        raise SystemExit(f"Cannot read {env_path}: {exc}")
     prefix = key + "="
     for raw in lines:
         line = raw.strip()
@@ -84,7 +82,7 @@ def resolve_dest_dir() -> Path:
     return Path(dest)
 
 
-def repo_script_files(src_dir: Path) -> List[Path]:
+def repo_script_files(src_dir: Path) -> list[Path]:
     """Python files under src_dir, including category subfolders."""
     files = []
     for path in src_dir.rglob("*.py"):
@@ -101,17 +99,17 @@ def relative_name(src_dir: Path, path: Path) -> str:
 
 
 def sync_scripts(
-        src_dir: Path, dest_dir: Path
-) -> Tuple[List[str], List[str], List[str]]:
+    src_dir: Path, dest_dir: Path
+) -> tuple[list[str], list[str], list[str]]:
     """Copy missing/outdated .py files, keeping relative paths.
 
     Returns (missing, outdated, matching).
     """
     if not dest_dir.is_dir():
-        raise SystemExit("Rhino scripts folder does not exist: {0}".format(dest_dir))
-    missing: List[str] = []
-    outdated: List[str] = []
-    matching: List[str] = []
+        raise SystemExit(f"Rhino scripts folder does not exist: {dest_dir}")
+    missing: list[str] = []
+    outdated: list[str] = []
+    matching: list[str] = []
     for src_file in repo_script_files(src_dir):
         rel = src_file.relative_to(src_dir)
         dest_file = dest_dir / rel
@@ -130,20 +128,20 @@ def sync_scripts(
 
 
 def prune_dest_root(
-        src_dir: Path,
-        dest_dir: Path,
-        retired_names: Sequence[str] = RETIRED_ROOT_NAMES,
-) -> List[str]:
+    src_dir: Path,
+    dest_dir: Path,
+    retired_names: Sequence[str] = RETIRED_ROOT_NAMES,
+) -> list[str]:
     """Delete retired root names and stale flat copies of nested scripts.
 
     Does not delete unrelated files, and does not walk into subfolders.
     """
     if not dest_dir.is_dir():
-        raise SystemExit("Rhino scripts folder does not exist: {0}".format(dest_dir))
+        raise SystemExit(f"Rhino scripts folder does not exist: {dest_dir}")
     repo_files = repo_script_files(src_dir)
     root_names = {path.name for path in repo_files if path.parent == src_dir}
     nested_names = {path.name for path in repo_files if path.parent != src_dir}
-    removed: List[str] = []
+    removed: list[str] = []
     for name in retired_names:
         if name in root_names:
             continue
@@ -160,18 +158,18 @@ def prune_dest_root(
 
 
 def prune_replaced_category_dirs(
-        src_dir: Path,
-        dest_dir: Path,
-        replaced_names: Sequence[str] = REPLACED_CATEGORY_DIRS,
-) -> List[str]:
+    src_dir: Path,
+    dest_dir: Path,
+    replaced_names: Sequence[str] = REPLACED_CATEGORY_DIRS,
+) -> list[str]:
     """Delete old category folders that the repo has renamed away.
 
     Skips a name that still exists under src_dir. Does not touch other folders.
     """
     if not dest_dir.is_dir():
-        raise SystemExit("Rhino scripts folder does not exist: {0}".format(dest_dir))
+        raise SystemExit(f"Rhino scripts folder does not exist: {dest_dir}")
     current_dirs = {path.name for path in src_dir.iterdir() if path.is_dir()}
-    removed: List[str] = []
+    removed: list[str] = []
     for name in replaced_names:
         if name in current_dirs:
             continue
@@ -197,7 +195,9 @@ def _self_check_sync() -> None:
         (dest / "c.py").write_text("charlie\n", encoding="utf-8")
         (dest / "keep_extra.py").write_text("leave me\n", encoding="utf-8")
         (dest / "furniture_closet_5leaf.py").write_text("retired\n", encoding="utf-8")
-        (dest / "gh_effective_sunlit_area.py").write_text("retired gh\n", encoding="utf-8")
+        (dest / "gh_effective_sunlit_area.py").write_text(
+            "retired gh\n", encoding="utf-8"
+        )
         (dest / "curve").mkdir()
         (dest / "curve" / "b.py").write_text("stale-nested\n", encoding="utf-8")
         (dest / "samples").mkdir()
@@ -223,7 +223,9 @@ def _self_check_sync() -> None:
         assert (dest / "curve" / "e.py").read_text(encoding="utf-8") == "echo\n"
         assert (dest / "c.py").read_text(encoding="utf-8") == "charlie\n"
         assert (dest / "keep_extra.py").read_text(encoding="utf-8") == "leave me\n"
-        assert (dest / "samples" / "demo.py").read_text(encoding="utf-8") == "leave sample\n"
+        assert (dest / "samples" / "demo.py").read_text(
+            encoding="utf-8"
+        ) == "leave sample\n"
         assert not (dest / "b.py").exists()
         assert not (dest / "e.py").exists()
         assert not (dest / "furniture_closet_5leaf.py").exists()
@@ -255,21 +257,21 @@ def main() -> None:
     missing, outdated, matching = sync_scripts(REPO_SCRIPTS, dest_dir)
     removed = prune_dest_root(REPO_SCRIPTS, dest_dir)
     removed_dirs = prune_replaced_category_dirs(REPO_SCRIPTS, dest_dir)
-    print("source: {0}".format(REPO_SCRIPTS))
-    print("dest:   {0}".format(dest_dir))
-    print("copied missing:  {0}".format(len(missing)))
+    print(f"source: {REPO_SCRIPTS}")
+    print(f"dest:   {dest_dir}")
+    print(f"copied missing:  {len(missing)}")
     for name in missing:
-        print("  + {0}".format(name))
-    print("replaced outdated: {0}".format(len(outdated)))
+        print(f"  + {name}")
+    print(f"replaced outdated: {len(outdated)}")
     for name in outdated:
-        print("  ~ {0}".format(name))
-    print("already matching: {0}".format(len(matching)))
-    print("removed from dest root: {0}".format(len(removed)))
+        print(f"  ~ {name}")
+    print(f"already matching: {len(matching)}")
+    print(f"removed from dest root: {len(removed)}")
     for name in removed:
-        print("  - {0}".format(name))
-    print("removed old category folders: {0}".format(len(removed_dirs)))
+        print(f"  - {name}")
+    print(f"removed old category folders: {len(removed_dirs)}")
     for name in removed_dirs:
-        print("  - {0}".format(name))
+        print(f"  - {name}")
 
 
 if __name__ == "__main__":
