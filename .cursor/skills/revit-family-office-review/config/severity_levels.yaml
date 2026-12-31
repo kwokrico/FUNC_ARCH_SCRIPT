@@ -1,0 +1,12 @@
+P0:
+  name: Blocker
+  release_effect: fail
+P1:
+  name: Major
+  release_effect: fail_unless_approved_exception
+P2:
+  name: Minor
+  release_effect: conditional
+P3:
+  name: Style
+  release_effect: conditional_or_pass

@@ -1,0 +1,37 @@
+core:
+  - core/standard.md
+  - core/inspection_procedure.md
+  - core/mcp_inspection_commands.md
+  - core/parameter_policy.md
+  - core/risk_gates.md
+  - core/standards_change_proposal.md
+behavior_profiles:
+  - wall_hosted
+  - face_based
+  - work_plane_based
+  - level_based
+  - nested_families
+  - symbolic_2d
+  - connector_based
+  - parametric_product
+  - site_and_planting
+  - mass_and_conceptual
+  - generic_model
+categories:
+  - doors
+  - windows
+  - curtain_walls
+  - furniture
+  - casework
+  - plumbing
+  - lighting
+  - electrical
+  - mechanical
+  - columns
+  - railings
+  - planting
+  - site
+  - specialty_equipment
+  - mass
+  - entourage
+  - generic_models

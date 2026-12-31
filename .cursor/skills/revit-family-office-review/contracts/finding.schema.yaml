@@ -1,0 +1,19 @@
+$schema: https://json-schema.org/draft/2020-12/schema
+title: Revit Family Review Finding
+type: object
+additionalProperties: false
+required: [id, severity, layer, verification, status, observed, expected, evidence]
+properties:
+  id: {type: string, pattern: '^[A-Z0-9_-]+$'}
+  severity: {type: string, enum: [P0, P1, P2, P3]}
+  layer: {type: string, enum: [Core, Behavior, Category, Validation, OfficeStandard]}
+  verification: {type: string, enum: [automated, render-assisted, human]}
+  status: {type: string, enum: [observed, measured, inferred, not_exposed, requires_human_verification]}
+  element_ref: {type: [string, 'null']}
+  observed: {type: string, minLength: 1}
+  expected: {type: string, minLength: 1}
+  proposed_fix: {type: [string, 'null']}
+  evidence:
+    type: array
+    minItems: 1
+    items: {type: string}

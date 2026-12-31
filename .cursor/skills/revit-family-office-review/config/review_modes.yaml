@@ -1,0 +1,10 @@
+review_only:
+  default: true
+  writes_allowed: false
+planning:
+  writes_allowed: false
+approved_editing:
+  writes_allowed: true
+  requires_working_copy: true
+validation:
+  writes_allowed: false

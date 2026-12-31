@@ -1,0 +1,10 @@
+read:
+  required: [app_list, get_document_info, list_categories, query_elements, list_warnings]
+  recommended: [list_families, get_element, list_types, list_materials, list_views, capture_view]
+write:
+  approval_required: true
+  capabilities: [set_parameters, rename, geometry, formulas, nested_families, save, export, reload]
+failure_policy:
+  inspect_after_timeout: true
+  never_mark_partial_file_standardized: true
+  preserve_source: true
